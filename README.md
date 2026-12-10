@@ -20,7 +20,7 @@ A WordPress plugin that publishes your posts and pages to the [AT Protocol](http
 ## Setup
 
 1. Go to **Settings > Wireservice**.
-2. Connect your AT Protocol account via the OAuth flow.
+2. Enter your handle and connect your AT Protocol account.
 3. Configure your **Publication** settings (name, description, icon, theme colors) and sync to AT Protocol.
 4. Enable **Document** syncing and configure how post titles, descriptions, and cover images are sourced.
 
@@ -71,56 +71,13 @@ When Yoast SEO is active, additional source options become available for both pu
 - **Publication**: Yoast organization name, website name, homepage meta description
 - **Documents**: Yoast SEO title, social title, X title, meta description, social description, X description, social image, X image
 
-## Self-Hosting the OAuth Service
+## Signing In
 
-Wireservice authenticates with AT Protocol through an external OAuth service. By default it uses `https://aip.wireservice.net`, but you can run your own instance using [AIP](https://github.com/graze-social/aip), a high-performance OAuth 2.1 authorization server with native AT Protocol integration.
+Wireservice signs in directly with your account's own authorization server using AT Protocol OAuth (PAR, PKCE, DPoP, and `private_key_jwt` client authentication). No third-party service sits in between, and tokens are stored encrypted on your site.
 
-### Running AIP
+Your account's server must be able to reach your site over HTTPS. It loads the client metadata document at `/wp-json/wireservice/v1/client-metadata`, which is also the OAuth `client_id`. A firewall, bot protection, or a plugin that restricts the REST API can block it.
 
-AIP requires Rust 1.87+. To run locally:
-
-1. Generate an OAuth signing key with `goat`: `goat key generate -t p256`. Save the public and private keys somewhere safe.
-
-2. Clone AIP: `git clone https://github.com/graze-social/aip.git`
-
-3. Setup environment variables:
-
-```
-EXTERNAL_BASE=https://your-domain.com
-DPOP_NONCE_SEED=$(openssl rand -hex 32)
-STORAGE_BACKEND=sqlite
-ATPROTO_OAUTH_SIGNING_KEYS=`did:key:${YOUR_PRIVATE_KEY}`
-OAUTH_SIGNING_KEYS=`did:key:${YOUR_PRIVATE_KEY}`
-ENABLE_CLIENT_API=true
-OAUTH_SUPPORTED_SCOPES="atproto:atproto atproto:repo:site.standard.publication atproto:repo:site.standard.document
-atproto:blob:*/*"
-```
-
-4. Run AIP: `cargo run --bin aip`
-
-Or with Docker:
-
-```bash
-docker build -t aip .
-docker run -p 8080:8080 \
-  // all of the above env vars here
-  aip
-```
-
-For production, use the `postgres` storage backend instead of `sqlite`. Depending on your hosting environment, you may need to manually set the `DNS_NAMESERVERS` env var so that your AIP service can resolve handles properly. (Wireservice uses `8.8.8.8,1.1.1.1`).
-
-### Configuring Wireservice
-
-Once your AIP instance is running, update the OAuth Service URL in WordPress:
-
-1. Go to **Settings > Wireservice**.
-2. Set the **OAuth Service URL** to your AIP instance (e.g., `https://your-domain.com`).
-
-This is stored as the `wireservice_oauth_url` option and can also be set programmatically:
-
-```php
-update_option('wireservice_oauth_url', 'https://your-domain.com');
-```
+Sites connected through the AIP service in earlier versions need to connect once more after updating. **Tools > Site Health** reports the state of the connection, including failed or overdue login renewals.
 
 ## Filters
 

@@ -146,34 +146,6 @@ class Admin
    */
   public function register_settings(): void
   {
-    register_setting("wireservice", "wireservice_connection", [
-      "type" => "object",
-      "sanitize_callback" => [$this, "sanitize_connection"],
-      "show_in_rest" => false,
-      "default" => [],
-    ]);
-
-    register_setting("wireservice", "wireservice_client_id", [
-      "type" => "string",
-      "sanitize_callback" => "sanitize_text_field",
-      "show_in_rest" => false,
-      "default" => "",
-    ]);
-
-    register_setting("wireservice", "wireservice_client_secret", [
-      "type" => "string",
-      "sanitize_callback" => "sanitize_text_field",
-      "show_in_rest" => false, // Don't expose secret via REST.
-      "default" => "",
-    ]);
-
-    register_setting("wireservice", "wireservice_oauth_url", [
-      "type" => "string",
-      "sanitize_callback" => "esc_url_raw",
-      "show_in_rest" => false,
-      "default" => "https://aip.wireservice.net",
-    ]);
-
     register_setting("wireservice", "wireservice_pub_settings", [
       "type" => "array",
       "sanitize_callback" => [$this, "sanitize_pub_settings"],
@@ -187,35 +159,6 @@ class Admin
       "show_in_rest" => false,
       "default" => SourceOptions::DOC_DEFAULTS,
     ]);
-  }
-
-  /**
-   * Sanitize connection data.
-   *
-   * @param mixed $value The value to sanitize.
-   * @return array
-   */
-  public function sanitize_connection($value): array
-  {
-    if (!is_array($value)) {
-      return [];
-    }
-
-    return [
-      "access_token" => isset($value["access_token"])
-        ? sanitize_text_field($value["access_token"])
-        : "",
-      "refresh_token" => isset($value["refresh_token"])
-        ? sanitize_text_field($value["refresh_token"])
-        : "",
-      "expires_at" => isset($value["expires_at"])
-        ? absint($value["expires_at"])
-        : 0,
-      "handle" => isset($value["handle"])
-        ? sanitize_text_field($value["handle"])
-        : "",
-      "did" => isset($value["did"]) ? sanitize_text_field($value["did"]) : "",
-    ];
   }
 
   /**
@@ -321,22 +264,9 @@ class Admin
       return;
     }
 
-    $connection = get_option("wireservice_connection", []);
-    $is_connected = !empty($connection["access_token"]);
-
-    // Connection data.
-    $session = null;
-    $authorize_url = "";
-    $oauth_url = "";
-    $client_error = "";
-
-    if ($is_connected) {
-      $session = $this->api->get_session();
-    } else {
-      $authorize_url = $this->connections_manager->get_authorize_url();
-      $oauth_url = get_option("wireservice_oauth_url");
-      $client_error = get_transient("wireservice_client_error");
-    }
+    $connection = $this->connections_manager->get_connection();
+    $is_connected = $this->connections_manager->is_connected();
+    $session = $is_connected ? $this->api->get_session() : null;
 
     // Publication and document data (only needed when connected).
     $pub_uri = "";
@@ -600,7 +530,8 @@ class Admin
     check_admin_referer("wireservice_reset_data", "wireservice_reset_nonce");
 
     // Remove all plugin options.
-    delete_option("wireservice_connection");
+    $this->connections_manager->disconnect();
+    delete_option(ClientAuth::KEY_OPTION);
     delete_option("wireservice_client_id");
     delete_option("wireservice_client_secret");
     delete_option("wireservice_oauth_url");
@@ -610,8 +541,7 @@ class Admin
     delete_option("wireservice_doc_settings");
 
     // Remove transients.
-    delete_transient("wireservice_code_verifier");
-    delete_transient("wireservice_oauth_state");
+    delete_transient("wireservice_oauth_flow");
 
     // Remove post meta for documents.
     delete_post_meta_by_key("_wireservice_document_uri");

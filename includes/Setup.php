@@ -50,6 +50,7 @@ class Setup
 
     // Initialize connections manager.
     $this->connections_manager->init();
+    (new HealthCheck($this->connections_manager))->init();
 
     // Register REST API endpoints.
     add_action("rest_api_init", [$this, "register_rest_routes"]);
@@ -126,6 +127,8 @@ class Setup
       $this->api,
     );
     $connections_controller->register_routes();
+
+    (new Endpoints\ClientMetadataController())->register_routes();
   }
 
   /**

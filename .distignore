@@ -4,4 +4,5 @@
 /tests
 
 .distignore
+.gitignore/tests
 .gitignore
