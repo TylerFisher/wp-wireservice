@@ -7,9 +7,6 @@
  * @var array  $connection
  * @var bool   $is_connected
  * @var array|\WP_Error|null $session
- * @var string $authorize_url
- * @var string $oauth_url
- * @var string $client_error
  * @var array  $name_sources
  * @var array  $desc_sources
  * @var string $name_source
@@ -89,30 +86,28 @@ defined('ABSPATH') || exit;
             </div>
         <?php else: ?>
             <div class="wireservice-connection-status disconnected">
-                <p><?php esc_html_e("Not connected to AT Protocol.", "wireservice"); ?></p>
-                <?php if (!empty($authorize_url)): ?>
-                    <a href="<?php echo esc_url($authorize_url); ?>" class="button button-primary">
-                        <?php esc_html_e("Connect Account", "wireservice"); ?>
-                    </a>
-                <?php else: ?>
-                    <?php if (empty($oauth_url)): ?>
-                        <p class="wireservice-error">
-                            <?php esc_html_e("Please configure the OAuth Service URL in settings below.", "wireservice"); ?>
-                        </p>
-                    <?php elseif ($client_error): ?>
-                        <p class="wireservice-error">
-                            <?php printf(
-                              /* translators: %s: error message */
-                              esc_html__("Failed to register with OAuth service: %s", "wireservice"),
-                              esc_html($client_error),
-                            ); ?>
-                        </p>
+                <p>
+                    <?php if (!empty($connection["handle"])): ?>
+                        <?php printf(
+                          /* translators: %s: account handle */
+                          esc_html__("The connection to @%s needs to be renewed. Connect again to resume publishing.", "wireservice"),
+                          esc_html($connection["handle"]),
+                        ); ?>
                     <?php else: ?>
-                        <p class="wireservice-error">
-                            <?php esc_html_e("Unable to connect to OAuth service.", "wireservice"); ?>
-                        </p>
+                        <?php esc_html_e("Not connected to AT Protocol.", "wireservice"); ?>
                     <?php endif; ?>
-                <?php endif; ?>
+                </p>
+                <form method="post" action="<?php echo esc_url(admin_url("admin-post.php")); ?>">
+                    <?php wp_nonce_field("wireservice_connect", "wireservice_connect_nonce"); ?>
+                    <input type="hidden" name="action" value="wireservice_connect">
+                    <label for="wireservice_handle"><?php esc_html_e("Handle", "wireservice"); ?></label>
+                    <input type="text" name="handle" id="wireservice_handle" class="regular-text" required
+                           placeholder="alice.bsky.social" autocomplete="username" spellcheck="false"
+                           value="<?php echo esc_attr($connection["handle"] ?? ""); ?>">
+                    <button type="submit" class="button button-primary">
+                        <?php esc_html_e("Connect Account", "wireservice"); ?>
+                    </button>
+                </form>
             </div>
         <?php endif; ?>
 
@@ -403,31 +398,6 @@ defined('ABSPATH') || exit;
         </div>
         <?php endif; ?>
         <?php endif; ?>
-
-        <hr>
-
-        <details class="wireservice-advanced-settings">
-            <summary><?php esc_html_e("Advanced Settings", "wireservice"); ?></summary>
-            <form method="post" action="options.php">
-                <?php settings_fields("wireservice"); ?>
-                <table class="form-table">
-                    <tr>
-                        <th scope="row">
-                            <label for="wireservice_oauth_url">
-                                <?php esc_html_e("OAuth Service URL", "wireservice"); ?>
-                            </label>
-                        </th>
-                        <td>
-                            <input type="url" name="wireservice_oauth_url" id="wireservice_oauth_url" class="regular-text" value="<?php echo esc_attr(get_option("wireservice_oauth_url")); ?>" placeholder="https://example.com">
-                            <p class="description">
-                                <?php esc_html_e("The URL of the OAuth service for AT Protocol authentication.", "wireservice"); ?>
-                            </p>
-                        </td>
-                    </tr>
-                </table>
-                <?php submit_button(); ?>
-            </form>
-        </details>
 
         <hr>
 

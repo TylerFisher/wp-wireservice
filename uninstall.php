@@ -14,6 +14,9 @@ wp_clear_scheduled_hook("wireservice_refresh_token");
 
 // Remove plugin options.
 delete_option("wireservice_connection");
+delete_option("wireservice_refresh_status");
+delete_option("wireservice_refresh_lock");
+delete_option("wireservice_client_key");
 delete_option("wireservice_client_id");
 delete_option("wireservice_client_secret");
 delete_option("wireservice_oauth_url");
@@ -24,8 +27,7 @@ delete_option("wireservice_pub_settings");
 delete_option("wireservice_doc_settings");
 
 // Remove transients.
-delete_transient("wireservice_code_verifier");
-delete_transient("wireservice_oauth_state");
+delete_transient("wireservice_oauth_flow");
 
 // Remove post meta for documents.
 delete_post_meta_by_key("_wireservice_document_uri");

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * API client for communicating with the OAuth service and PDS.
+ * API client for the connected account's PDS.
  *
  * @package Wireservice
  */
@@ -15,85 +15,9 @@ if (! defined('ABSPATH')) {
 class API
 {
   /**
-   * OAuth service base URL.
-   *
-   * @var string
-   */
-  private string $oauth_url;
-
-  /**
-   * Cached session data.
-   *
-   * @var array|null
-   */
-  private ?array $session = null;
-
-  /**
-   * Cached PDS credentials.
-   *
-   * @var array|null
-   */
-  private ?array $pds_credentials = null;
-
-  /**
    * Constructor.
    */
-  public function __construct(private ConnectionsManager $connections_manager)
-  {
-    $this->oauth_url = rtrim(get_option("wireservice_oauth_url", "https://aip.wireservice.net"), "/");
-  }
-
-  /**
-   * Make an authenticated request to the OAuth service.
-   *
-   * @param string $method   HTTP method.
-   * @param string $endpoint API endpoint.
-   * @param array  $args     Request arguments.
-   * @return array|\WP_Error
-   */
-  public function request(string $method, string $endpoint, array $args = [])
-  {
-    $access_token = $this->connections_manager->get_access_token();
-
-    if (is_wp_error($access_token)) {
-      return $access_token;
-    }
-
-    if (empty($this->oauth_url)) {
-      return new \WP_Error(
-        "no_oauth_url",
-        __("OAuth service URL is not configured.", "wireservice"),
-      );
-    }
-
-    $url = $this->oauth_url . $endpoint;
-
-    $default_args = [
-      "method" => $method,
-      "headers" => [
-        "Authorization" => "Bearer " . $access_token,
-        "Content-Type" => "application/json",
-      ],
-      "timeout" => 30,
-    ];
-
-    $args = wp_parse_args($args, $default_args);
-
-    if (!empty($args["body"]) && is_array($args["body"])) {
-      $args["body"] = wp_json_encode($args["body"]);
-    }
-
-    $response = wp_remote_request($url, $args);
-
-    if (is_wp_error($response)) {
-      return $response;
-    }
-
-    $status_code = wp_remote_retrieve_response_code($response);
-    $body = json_decode(wp_remote_retrieve_body($response), true);
-
-    return $this->maybe_error($status_code, $body, "api_error", __("API request failed.", "wireservice"));
-  }
+  public function __construct(private ConnectionsManager $connections_manager) {}
 
   /**
    * Make an authenticated request to the user's PDS.
@@ -169,34 +93,6 @@ class API
   }
 
   /**
-   * Make a GET request to the OAuth service.
-   *
-   * @param string $endpoint API endpoint.
-   * @param array  $params   Query parameters.
-   * @return array|\WP_Error
-   */
-  public function get(string $endpoint, array $params = [])
-  {
-    if (!empty($params)) {
-      $endpoint .= "?" . http_build_query($params);
-    }
-
-    return $this->request("GET", $endpoint);
-  }
-
-  /**
-   * Make a POST request to the OAuth service.
-   *
-   * @param string $endpoint API endpoint.
-   * @param array  $body     Request body.
-   * @return array|\WP_Error
-   */
-  public function post(string $endpoint, array $body = [])
-  {
-    return $this->request("POST", $endpoint, ["body" => $body]);
-  }
-
-  /**
    * Make a GET request to the PDS.
    *
    * @param string $endpoint API endpoint.
@@ -225,77 +121,58 @@ class API
   }
 
   /**
-   * Get session information from the OAuth service.
+   * Session details of the connected account.
    *
-   * @return array|\WP_Error
+   * @return array|\WP_Error handle, did, and pds_endpoint.
    */
   public function get_session()
   {
-    if ($this->session !== null) {
-      return $this->session;
+    if (!$this->connections_manager->is_connected()) {
+      return new \WP_Error("not_connected", __("Not connected to AT Protocol.", "wireservice"));
     }
 
-    $session = $this->get("/api/atprotocol/session");
+    $connection = $this->connections_manager->get_connection();
 
-    if (!is_wp_error($session)) {
-      $this->session = $session;
-    }
-
-    return $session;
+    return [
+      "handle" => $connection["handle"],
+      "did" => $connection["did"],
+      "pds_endpoint" => $connection["pds_endpoint"],
+    ];
   }
 
   /**
-   * Get the user's DID from the session.
+   * Get the connected account's DID.
    *
    * @return string|\WP_Error
    */
   public function get_did()
   {
     $session = $this->get_session();
-
-    if (is_wp_error($session)) {
-      return $session;
-    }
-
-    return $session["did"] ??
-      new \WP_Error("no_did", __("DID not found in session.", "wireservice"));
+    return is_wp_error($session) ? $session : $session["did"];
   }
 
   /**
-   * Get PDS credentials from session.
+   * Get PDS credentials for a request.
    *
    * @return array|\WP_Error Array with pds_endpoint, pds_token, dpop_jwk or error.
    */
   private function get_pds_credentials()
   {
-    if ($this->pds_credentials !== null) {
-      return $this->pds_credentials;
+    $pds_token = $this->connections_manager->get_access_token();
+    if (is_wp_error($pds_token)) {
+      return $pds_token;
     }
 
-    $session = $this->get_session();
-
-    if (is_wp_error($session)) {
-      return $session;
+    $dpop_jwk = $this->connections_manager->get_dpop_jwk();
+    if (is_wp_error($dpop_jwk)) {
+      return $dpop_jwk;
     }
 
-    $pds_endpoint = $session["pds_endpoint"] ?? null;
-    $pds_token = $session["access_token"] ?? null;
-    $dpop_jwk = $session["dpop_jwk"] ?? null;
-
-    if (empty($pds_endpoint) || empty($pds_token)) {
-      return new \WP_Error(
-        "no_pds",
-        __("PDS endpoint or token not available.", "wireservice"),
-      );
-    }
-
-    $this->pds_credentials = [
-      "pds_endpoint" => $pds_endpoint,
+    return [
+      "pds_endpoint" => $this->connections_manager->get_connection()["pds_endpoint"],
       "pds_token" => $pds_token,
       "dpop_jwk" => $dpop_jwk,
     ];
-
-    return $this->pds_credentials;
   }
 
   /**

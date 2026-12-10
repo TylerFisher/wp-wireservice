@@ -76,6 +76,14 @@ class ConnectionsController extends WP_REST_Controller {
                     'methods'             => WP_REST_Server::READABLE,
                     'callback'            => array( $this, 'get_authorize_url' ),
                     'permission_callback' => array( $this, 'get_item_permissions_check' ),
+                    'args'                => array(
+                        'handle' => array(
+                            'description'       => __( 'Handle or DID of the account to connect.', 'wireservice' ),
+                            'type'              => 'string',
+                            'required'          => true,
+                            'sanitize_callback' => 'sanitize_text_field',
+                        ),
+                    ),
                 ),
             )
         );
@@ -131,7 +139,7 @@ class ConnectionsController extends WP_REST_Controller {
         $connection = $this->connections_manager->get_connection();
 
         $data = array(
-            'connected' => ! empty( $connection['access_token'] ),
+            'connected' => $this->connections_manager->is_connected(),
             'handle'    => $connection['handle'] ?? null,
             'did'       => $connection['did'] ?? null,
         );
@@ -146,7 +154,7 @@ class ConnectionsController extends WP_REST_Controller {
      * @return WP_REST_Response|WP_Error
      */
     public function delete_item( $request ) {
-        delete_option( 'wireservice_connection' );
+        $this->connections_manager->disconnect();
 
         return rest_ensure_response(
             array(
@@ -162,14 +170,11 @@ class ConnectionsController extends WP_REST_Controller {
      * @return WP_REST_Response|WP_Error
      */
     public function get_authorize_url( $request ) {
-        $url = $this->connections_manager->get_authorize_url();
+        $url = $this->connections_manager->start_authorization( $request['handle'] );
 
-        if ( empty( $url ) ) {
-            return new WP_Error(
-                'authorize_url_failed',
-                __( 'Failed to generate authorization URL.', 'wireservice' ),
-                array( 'status' => 500 )
-            );
+        if ( is_wp_error( $url ) ) {
+            $url->add_data( array( 'status' => 400 ) );
+            return $url;
         }
 
         return rest_ensure_response(

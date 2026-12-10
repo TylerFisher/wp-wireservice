@@ -3,4 +3,4 @@
 /.github
 
 .distignore
-.gitignore
+.gitignore/tests
