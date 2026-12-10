@@ -44,6 +44,7 @@ class SourceOptions
     "description_source" => "wordpress_excerpt",
     "image_source" => "wordpress_featured",
     "include_content" => "0",
+    "content_format" => "html",
   ];
 
   /**

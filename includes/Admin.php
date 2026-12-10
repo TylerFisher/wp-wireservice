@@ -250,6 +250,7 @@ class Admin
       "include_content" => isset($value["include_content"])
         ? sanitize_text_field($value["include_content"])
         : "0",
+      "content_format" => ($value["content_format"] ?? "") === "markdown" ? "markdown" : "html",
     ];
   }
 
@@ -281,6 +282,7 @@ class Admin
     $doc_desc_source = "wordpress_excerpt";
     $doc_image_source = "wordpress_featured";
     $doc_include_content = "0";
+    $doc_content_format = "html";
     $doc_enabled = "0";
     $doc_title_sources = [];
     $doc_desc_sources = [];
@@ -332,6 +334,7 @@ class Admin
       $doc_desc_source = $doc["description_source"];
       $doc_image_source = $doc["image_source"];
       $doc_include_content = $doc["include_content"];
+      $doc_content_format = $doc["content_format"];
       $doc_enabled = $doc["enabled"];
 
       $doc_title_sources = SourceOptions::doc_title_sources();
@@ -767,6 +770,10 @@ class Admin
     $doc["include_content"] = isset($_POST["wireservice_doc_include_content"])
       ? "1"
       : "0";
+
+    $doc["content_format"] = ($_POST["wireservice_doc_content_format"] ?? "") === "markdown"
+      ? "markdown"
+      : "html";
 
     update_option("wireservice_doc_settings", $doc);
 

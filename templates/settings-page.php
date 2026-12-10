@@ -31,6 +31,7 @@
  * @var string $doc_desc_source
  * @var string $doc_image_source
  * @var string $doc_include_content
+ * @var string $doc_content_format
  * @var string $doc_enabled
  */
 
@@ -365,9 +366,25 @@ defined('ABSPATH') || exit;
                                    id="wireservice_doc_include_content"
                                    value="1"
                                    <?php checked($doc_include_content, "1"); ?> />
-                            <?php esc_html_e("Include full post text content in document records", "wireservice"); ?>
+                            <?php esc_html_e("Include full post content in document records", "wireservice"); ?>
                         </label>
-                        <p class="description"><?php esc_html_e("When enabled, the plain text of each post will be synced in the textContent field.", "wireservice"); ?></p>
+                        <p class="description"><?php esc_html_e("When enabled, each post's text is synced in the textContent field, and its formatted content in the content field. Content hidden from logged-out visitors and password-protected posts are left out.", "wireservice"); ?></p>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        <label for="wireservice_doc_content_format"><?php esc_html_e("Content Format", "wireservice"); ?></label>
+                    </th>
+                    <td>
+                        <select name="wireservice_doc_content_format" id="wireservice_doc_content_format">
+                            <option value="html" <?php selected($doc_content_format, "html"); ?>>
+                                <?php esc_html_e("HTML (org.wordpress.html)", "wireservice"); ?>
+                            </option>
+                            <option value="markdown" <?php selected($doc_content_format, "markdown"); ?>>
+                                <?php esc_html_e("Markdown (at.markpub.markdown)", "wireservice"); ?>
+                            </option>
+                        </select>
+                        <p class="description"><?php esc_html_e("How the formatted content is stored. Readers display it only if they support the format.", "wireservice"); ?></p>
                     </td>
                 </tr>
             </table>

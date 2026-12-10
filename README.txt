@@ -45,13 +45,13 @@ When document syncing is enabled, published posts and pages are automatically sy
 - Publication date and last-updated date
 - Relative path (permalink)
 - Tags and categories
-- Optionally, full plain-text content
+- Optionally, the full post content: plain text in `textContent`, and formatted content in `content` as HTML (`org.wordpress.html`) or Markdown (`at.markpub.markdown`)
 
 Documents are created on publish, updated on edit, and deleted when a post is trashed, deleted, or unpublished.
 
 A `<link rel="site.standard.document">` tag is added to the `<head>` of each synced post for verification.
 
-Note that Wireservice does not have a content lexicon yet. This is in development.
+Content is rendered the way a logged-out visitor sees it, so anything a membership or paywall plugin hides from visitors is left out. Password-protected posts never include their content. HTML longer than the lexicon's 100,000-character limit is left out of `content`; `textContent` is still included.
 
 ### Per-Post Overrides
 

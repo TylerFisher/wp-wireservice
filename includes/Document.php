@@ -12,6 +12,9 @@ if (! defined('ABSPATH')) {
   exit;
 }
 
+use League\HTMLToMarkdown\Converter\TableConverter;
+use League\HTMLToMarkdown\HtmlConverter;
+
 class Document
 {
   /**
@@ -82,18 +85,20 @@ class Document
       $record["description"] = mb_substr($description, 0, 30000);
     }
 
-    // Add plain text content if enabled.
+    // Add the post body if enabled: plain text for search, and rich content for display.
     if ($this->should_include_content($post)) {
-      $content = $post->post_content;
-      if (!empty($content)) {
-        $text_content = wp_strip_all_tags(strip_shortcodes($content));
-        $text_content = preg_replace(
-          "/\s+/",
-          " ",
-          $this->normalize_plain_text($text_content),
-        );
-        if (!empty($text_content)) {
-          $record["textContent"] = $text_content;
+      $html = $this->render_content($post);
+      $text_content = preg_replace(
+        "/\s+/",
+        " ",
+        $this->normalize_plain_text(wp_strip_all_tags($html)),
+      );
+      if (!empty($text_content)) {
+        $record["textContent"] = $text_content;
+
+        $content = $this->build_content($html);
+        if ($content !== null) {
+          $record["content"] = $content;
         }
       }
     }
@@ -185,6 +190,76 @@ class Document
   }
 
   /**
+   * Render the post body as a logged-out visitor sees it.
+   *
+   * Runs the_content with no current user, so content that membership or
+   * paywall plugins hide from visitors is hidden here too.
+   *
+   * @param \WP_Post $post The WordPress post.
+   * @return string Rendered HTML.
+   */
+  private function render_content(\WP_Post $post): string
+  {
+    $previous_user = get_current_user_id();
+    $previous_post = $GLOBALS["post"] ?? null;
+
+    wp_set_current_user(0);
+    $GLOBALS["post"] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+    setup_postdata($post);
+
+    try {
+      return trim((string) apply_filters("the_content", $post->post_content));
+    } finally {
+      wp_set_current_user($previous_user);
+      if ($previous_post instanceof \WP_Post) {
+        $GLOBALS["post"] = $previous_post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        setup_postdata($previous_post);
+      } else {
+        unset($GLOBALS["post"]);
+      }
+    }
+  }
+
+  /**
+   * Build the document's content object in the configured format.
+   *
+   * @param string $html Rendered post HTML.
+   * @return array|null org.wordpress.html or at.markpub.markdown, or null when there is none.
+   */
+  private function build_content(string $html): ?array
+  {
+    if (SourceOptions::get_doc_settings()["content_format"] === "markdown") {
+      try {
+        $converter = new HtmlConverter(["strip_tags" => true, "remove_nodes" => "script style"]);
+        $converter->getEnvironment()->addConverter(new TableConverter());
+        $markdown = trim($converter->convert($html));
+      } catch (\Throwable $e) {
+        return null;
+      }
+
+      return $markdown === "" ? null : [
+        '$type' => "at.markpub.markdown",
+        "text" => [
+          '$type' => "at.markpub.text",
+          "markdown" => $markdown,
+        ],
+        "flavor" => "gfm",
+      ];
+    }
+
+    // The lexicon allows 100,000 graphemes. Cutting HTML would break its markup,
+    // so longer posts carry only textContent. (Code points >= graphemes, so this errs short.)
+    if ($html === "" || mb_strlen($html) > 100000) {
+      return null;
+    }
+
+    return [
+      '$type' => "org.wordpress.html",
+      "html" => $html,
+    ];
+  }
+
+  /**
    * Check whether full content should be included for this post.
    *
    * @param \WP_Post $post The WordPress post.
@@ -196,7 +271,8 @@ class Document
     $doc = SourceOptions::get_doc_settings();
     $value = $override !== "" ? $override : $doc["include_content"];
 
-    return $value === "1";
+    // Password-protected content must not leave the site.
+    return $value === "1" && $post->post_password === "";
   }
 
   /**
