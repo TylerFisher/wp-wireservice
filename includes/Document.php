@@ -53,7 +53,11 @@ class Document
     $record = [
       '$type' => self::LEXICON,
       "site" => $site,
-      "title" => mb_substr($this->get_document_title($post), 0, 5000),
+      "title" => mb_substr(
+        $this->normalize_plain_text($this->get_document_title($post)),
+        0,
+        5000,
+      ),
       "publishedAt" => get_the_date("c", $post),
     ];
 
@@ -71,7 +75,9 @@ class Document
     }
 
     // Add description based on configured source.
-    $description = $this->get_document_description($post);
+    $description = $this->normalize_plain_text(
+      $this->get_document_description($post),
+    );
     if (!empty($description)) {
       $record["description"] = mb_substr($description, 0, 30000);
     }
@@ -81,13 +87,11 @@ class Document
       $content = $post->post_content;
       if (!empty($content)) {
         $text_content = wp_strip_all_tags(strip_shortcodes($content));
-        $text_content = html_entity_decode(
-          $text_content,
-          ENT_QUOTES,
-          "UTF-8",
+        $text_content = preg_replace(
+          "/\s+/",
+          " ",
+          $this->normalize_plain_text($text_content),
         );
-        $text_content = preg_replace("/\s+/", " ", $text_content);
-        $text_content = trim($text_content);
         if (!empty($text_content)) {
           $record["textContent"] = $text_content;
         }
@@ -130,7 +134,10 @@ class Document
     $post_tags = get_the_tags($post->ID);
     if ($post_tags && !is_wp_error($post_tags)) {
       foreach ($post_tags as $tag) {
-        $tags[] = mb_substr($tag->name, 0, 1280);
+        $tag_name = $this->normalize_plain_text($tag->name);
+        if (!empty($tag_name)) {
+          $tags[] = mb_substr($tag_name, 0, 1280);
+        }
       }
     }
 
@@ -139,12 +146,42 @@ class Document
     if ($categories && !is_wp_error($categories)) {
       foreach ($categories as $category) {
         if (strtolower($category->name) !== "uncategorized") {
-          $tags[] = mb_substr($category->name, 0, 1280);
+          $category_name = $this->normalize_plain_text($category->name);
+          if (!empty($category_name)) {
+            $tags[] = mb_substr($category_name, 0, 1280);
+          }
         }
       }
     }
 
     return array_unique($tags);
+  }
+
+  /**
+   * Normalize WordPress/Yoast-rendered text before storing it in ATProto records.
+   *
+   * WordPress title and metadata helpers may return strings intended for HTML
+   * rendering, for example "FR#164 &#8211; The Pope on Defederation". The
+   * standard.site document fields are plain text strings, not HTML, so entity
+   * references must be decoded before serialization.
+   *
+   * @param string $text The text to normalize.
+   * @return string Plain text suitable for a standard.site record field.
+   */
+  private function normalize_plain_text(string $text): string
+  {
+    if ($text === "") {
+      return "";
+    }
+
+    $text = html_entity_decode(
+      $text,
+      ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5,
+      "UTF-8",
+    );
+    $text = preg_replace("/[ \t]+/", " ", $text) ?? $text;
+
+    return trim($text);
   }
 
   /**
