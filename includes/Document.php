@@ -87,7 +87,11 @@ class Document
       $content = $post->post_content;
       if (!empty($content)) {
         $text_content = wp_strip_all_tags(strip_shortcodes($content));
-        $text_content = $this->normalize_plain_text($text_content);
+        $text_content = preg_replace(
+          "/\s+/",
+          " ",
+          $this->normalize_plain_text($text_content),
+        );
         if (!empty($text_content)) {
           $record["textContent"] = $text_content;
         }
@@ -170,13 +174,12 @@ class Document
       return "";
     }
 
-    $text = wp_strip_all_tags($text);
     $text = html_entity_decode(
       $text,
       ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5,
       "UTF-8",
     );
-    $text = preg_replace("/\s+/", " ", $text) ?? $text;
+    $text = preg_replace("/[ \t]+/", " ", $text) ?? $text;
 
     return trim($text);
   }

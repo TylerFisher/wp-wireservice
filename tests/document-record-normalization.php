@@ -161,4 +161,8 @@ $test_title = str_repeat('a', 4999) . '&#8211;x';
 $record = $document->build_record(new WP_Post());
 assert_same(str_repeat('a', 4999) . '–', $record['title'], 'Document title should decode HTML entities before truncating.');
 
+$test_title = 'I <3 PHP';
+$record = $document->build_record(new WP_Post());
+assert_same('I <3 PHP', $record['title'], 'Literal "<" in titles must survive.');
+
 fwrite(STDOUT, "document-record-normalization: ok\n");
