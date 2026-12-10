@@ -10,6 +10,16 @@ License URI: https://www.gnu.org/licenses/agpl-3.0.html
 
 Publish your posts and pages to the AT Protocol using the standard.site lexicons.
 
+## Scope
+
+Wireservice is deliberately small. It only publishes your site and posts as standard.site records on your own PDS.
+
+- No cross-posting to Bluesky posts.
+- No replies, likes, or reposts coming back as comments.
+- No handle or identity management.
+
+If you want the full Bluesky integration (cross-posting, comment sync, domain handles), use [ATmosphere](https://wordpress.org/plugins/atmosphere/) instead. Wireservice is for sites that only want their writing in the AT Protocol network as standard.site documents, with nothing else to configure or moderate.
+
 ## Requirements
 
 - PHP 8.3+
