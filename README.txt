@@ -2,7 +2,7 @@
 Contributors: tylrfishr
 Tags: atproto, bluesky, syndication
 Requires at least: 6.4
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 8.3
 Stable tag: 1.3.1
 License: AGPLv3 or later

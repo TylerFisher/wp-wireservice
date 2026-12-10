@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - readme.txt
+      - README.txt
       - .wordpress-org/**
   workflow_dispatch:
 
@@ -29,5 +29,6 @@ jobs:
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SLUG: wireservice
+          README_NAME: README.txt
           ASSETS_DIR: .wordpress-org
           IGNORE_OTHER_FILES: true
