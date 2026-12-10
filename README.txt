@@ -4,7 +4,7 @@ Tags: atproto, bluesky, syndication
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.2.0
+Stable tag: 1.3.1
 License: AGPLv3 or later
 License URI: https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -101,6 +101,26 @@ add_filter('wireservice_should_sync_post', function ($should_sync, $post) {
     return $should_sync;
 }, 10, 2);
 ```
+
+## Upgrade Notice
+
+### 1.3.1
+
+Wireservice now signs in directly with your account's server instead of the AIP service. After updating, go to Settings > Wireservice and connect again once.
+
+## Changelog
+
+### 1.3.1
+
+- Sign in directly with your account's own authorization server. The AIP service and the OAuth Service URL setting are gone. Existing sites need to connect again once.
+- Site Health now reports the connection and failed or overdue login renewals, and an admin notice appears when the login can no longer renew.
+- Documents can include the post's formatted content as HTML (`org.wordpress.html`) or Markdown (`at.markpub.markdown`), alongside plain-text `textContent`.
+- Content is rendered as a logged-out visitor sees it, so content hidden by membership or paywall plugins stays out. Password-protected posts no longer include their content.
+- Titles, descriptions, and tags no longer contain HTML entities such as `&#8211;`.
+
+### 1.2.0
+
+- Initial release on WordPress.org.
 
 ## License
 
